@@ -1,64 +1,86 @@
+"""Stage 3: Split the chunk array produced by AtobToChunks into separate variables."""
 import argparse
+import ast
 import random
+import re
 import string
 
+# Matches the first  var name = ["chunk","chunk",...];  declaration.
+ARRAY_DECL_RE = re.compile(r'var\s+([A-Za-z_$][\w$]*)\s*=\s*(\[(?:\s*"[^"\n]*"\s*,?)+\])\s*;')
+
+
 def extract_array(js_code):
-    start = js_code.find('["')
-    end = js_code.find('];') + 1
-    array_string = js_code[start:end].strip(';')
-    return array_string, eval(array_string)
+    """Find the first chunk-array declaration.
 
-def replace_payload(full_line, replacing):
-    lines = full_line.split("\n")
-    lines[1] = replacing
-    return "\n".join(lines)
-    
-def generate_random_dict(size):
-    def random_word(length=15):
-        return ''.join(random.choices(string.ascii_lowercase, k=random.randint(5,length)))
+    Returns (var_name, items, (start, end)) where (start, end) is the span of the
+    whole declaration in `js_code`. Raises ValueError if none is found.
+    """
+    match = ARRAY_DECL_RE.search(js_code)
+    if not match:
+        raise ValueError(
+            "No chunk array declaration found - is this the output of AtobToChunks.py?"
+        )
+    var_name = match.group(1)
+    items = list(ast.literal_eval(match.group(2)))
+    return var_name, items, (match.start(), match.end())
 
-    return {i: random_word() for i in range(0, size)}
 
-def process_js(js_code):
-    var_name = js_code.split("var")[1].split(" ")[1]
-    original_string, array_items = extract_array(js_code)
-    my_dict = generate_random_dict(len(array_items))
+def generate_random_dict(size, length=15, rng=None):
+    """Generate `size` unique random variable names keyed by chunk index."""
+    rng = rng or random
+    names = set()
+    while len(names) < size:
+        names.add(''.join(rng.choices(string.ascii_lowercase, k=rng.randint(5, length))))
+    return {i: name for i, name in enumerate(sorted(names))}
 
-    # Create the new JS code with separate variables
-    new_js_code = "\n"
+
+def process_js(js_code, rng=None):
+    """Replace the chunk array with one variable per chunk, then reassemble it."""
+    rng = rng or random
+    var_name, array_items, (start, end) = extract_array(js_code)
+    my_dict = generate_random_dict(len(array_items), rng=rng)
+
+    lines = []
     for index, item in enumerate(array_items):
-        new_js_code += f"    var {my_dict[index]} = '{item}';\n"
+        lines.append(f"    var {my_dict[index]} = '{item}';")
+    lines.append(
+        f"    var {var_name} = ["
+        + ", ".join(my_dict[index] for index in range(len(array_items)))
+        + "];"
+    )
+    replacement = "\n" + "\n".join(lines) + "\n    "
 
-    new_js_code += f"    var {var_name} = ["
-    new_js_code += ", ".join(f"{my_dict[index]}" for index in range(len(array_items)))
-    new_js_code += "];\n"
-    
-    return replace_payload(js_code, new_js_code)
+    return js_code[:start] + replacement + js_code[end:]
 
-def main():
-    parser = argparse.ArgumentParser(description="Process and modify JavaScript code with base64 encoding.")
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        description="Split the AtobToChunks chunk array into separate variables."
+    )
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument('--file', '-f', type=str, help="Path to the JavaScript file to process.")
     group.add_argument('--code', '-c', type=str, help="Raw JavaScript code to process.")
-    
+
     parser.add_argument('--output', '-o', type=str, help="Output file to write the result to (optional).")
-    args = parser.parse_args()
+    parser.add_argument('--seed', type=int, default=None, help="Random seed for reproducible output.")
+    args = parser.parse_args(argv)
+    rng = random.Random(args.seed)
 
     if args.file:
-        with open(args.file, 'r') as file:
+        with open(args.file, 'r', encoding='utf-8') as file:
             js_code = file.read()
     else:
         js_code = args.code
 
-    modified_js = process_js(js_code)
+    modified_js = process_js(js_code, rng=rng)
 
     if args.output:
-        with open(args.output, 'w') as file:
+        with open(args.output, 'w', encoding='utf-8') as file:
             file.write(modified_js)
         print(f"Processed JavaScript has been saved to {args.output}")
     else:
         print(modified_js)
 
+
 if __name__ == "__main__":
     main()
-

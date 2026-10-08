@@ -1,0 +1,10 @@
+# Convenience only — the image runs fine with plain `docker run`.
+services:
+  obfuscatejs:
+    build: .
+    image: obfuscatejs:latest
+    ports:
+      - "32552:32552"
+    environment:
+      OBFUSCATE_PORT: "32552"
+    restart: unless-stopped

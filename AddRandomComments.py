@@ -1,7 +1,8 @@
-import re
-import random
-import string
+"""Stage 4: Insert random gibberish comments, especially above function definitions."""
 import argparse
+import random
+import re
+import string
 
 # Sample dictionary list (can be extended or replaced with a full word list)
 dictionary_words = [
@@ -10,54 +11,66 @@ dictionary_words = [
     'constant', 'export', 'import', 'debug', 'async', 'await', 'event'
 ]
 
-def generate_random_words(n=15, dict_ratio=0.9):
+FUNCTION_PATTERN = re.compile(
+    r'^\s*(function\s+\w+|\w+\s*=\s*function|\w+\s*:\s*function|\w+\s*\(.*\)\s*{)'
+)
+
+
+def generate_random_words(n=15, dict_ratio=0.9, rng=None):
+    rng = rng or random
     words = []
-    for _ in range(random.randint(1,n)):
-        if random.random() < dict_ratio and dictionary_words:
-            word = random.choice(dictionary_words)
+    for _ in range(rng.randint(1, n)):
+        if rng.random() < dict_ratio and dictionary_words:
+            word = rng.choice(dictionary_words)
         else:
-            word = ''.join(random.choices(string.ascii_lowercase, k=random.randint(4, 8)))
+            word = ''.join(rng.choices(string.ascii_lowercase, k=rng.randint(4, 8)))
         words.append(word)
     return ' '.join(words)
 
-def add_random_comments_to_js(js_code):
+
+def add_random_comments_to_js(js_code, probability=0.15, rng=None):
+    rng = rng or random
     lines = js_code.splitlines()
     output = []
-    function_pattern = re.compile(r'^\s*(function\s+\w+|\w+\s*=\s*function|\w+\s*:\s*function|\w+\s*\(.*\)\s*{)')
 
     for line in lines:
-        if function_pattern.search(line):
-            output.append(f"// {generate_random_words()}")
-        elif random.random() < 0.15:
-            output.append(f"// {generate_random_words()}")
+        if FUNCTION_PATTERN.search(line):
+            output.append(f"// {generate_random_words(rng=rng)}")
+        elif rng.random() < probability:
+            output.append(f"// {generate_random_words(rng=rng)}")
         output.append(line)
 
     return '\n'.join(output)
 
-def main():
+
+def main(argv=None):
     parser = argparse.ArgumentParser(description="Add random comments to JavaScript code.")
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument('--file', '-f', type=str, help="Path to the JavaScript file to process.")
     group.add_argument('--code', '-c', type=str, help="Raw JavaScript code to process.")
     parser.add_argument('--output', '-o', type=str, help="Output file to write the result to (optional).")
+    parser.add_argument('--probability', '-p', type=float, default=0.15,
+                        help="Per-line comment probability (default: 0.15).")
+    parser.add_argument('--seed', type=int, default=None, help="Random seed for reproducible output.")
 
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
+    rng = random.Random(args.seed)
 
     if args.file:
-        with open(args.file, 'r') as f:
+        with open(args.file, 'r', encoding='utf-8') as f:
             js_code = f.read()
     else:
         js_code = args.code
 
-    commented_code = add_random_comments_to_js(js_code)
+    commented_code = add_random_comments_to_js(js_code, probability=args.probability, rng=rng)
 
     if args.output:
-        with open(args.output, 'w') as f:
+        with open(args.output, 'w', encoding='utf-8') as f:
             f.write(commented_code)
         print(f"Output written to {args.output}")
     else:
         print(commented_code)
 
+
 if __name__ == "__main__":
     main()
-

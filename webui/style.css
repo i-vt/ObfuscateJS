@@ -1,0 +1,392 @@
+/* ------------------------------------------------------------------ *
+ * OBFUSCATEJS.SYS — CRT phosphor terminal interface
+ * Palette: strictly monochrome green-on-black.
+ *   accent  #00F48E   (phosphor green)
+ *   logo    #00FF3C
+ *   ground  #000000
+ * ------------------------------------------------------------------ */
+
+:root {
+  --green: #00f48e;
+  --green-bright: #00ff3c;
+  --green-dim: rgba(0, 244, 142, 0.45);
+  --green-faint: rgba(0, 244, 142, 0.12);
+  --green-ghost: rgba(0, 244, 142, 0.06);
+  --black: #000000;
+  --panel: #020604;
+  --mono: "Space Mono", ui-monospace, "Cascadia Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  --glow: 0 0 4px rgba(0, 244, 142, 0.55), 0 0 12px rgba(0, 244, 142, 0.18);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  height: 100%;
+  background: var(--black);
+  color: var(--green);
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow: hidden;
+}
+
+::selection { background: var(--green); color: #000; }
+
+/* custom scrollbar: green thumb on black track */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: #000; }
+::-webkit-scrollbar-thumb { background: rgba(0, 244, 142, 0.25); }
+::-webkit-scrollbar-thumb:hover { background: rgba(0, 244, 142, 0.55); }
+
+/* ------------------------------------------------------------------ *
+ * CRT material: scanlines + vignette, always on top, never clickable *
+ * ------------------------------------------------------------------ */
+.crt::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 2px,
+    rgba(0, 0, 0, 0.28) 3px,
+    transparent 4px
+  );
+  animation: scan-drift 9s linear infinite;
+}
+.crt::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 9001;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.55) 100%);
+}
+@keyframes scan-drift {
+  from { background-position: 0 0; }
+  to   { background-position: 0 120px; }
+}
+
+.glow { text-shadow: var(--glow); }
+
+/* ------------------------------------------------------------------ *
+ * Boot overlay: gated loading sequence                                *
+ * ------------------------------------------------------------------ */
+#boot {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: #000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity 0.45s ease;
+}
+#boot.done { opacity: 0; pointer-events: none; }
+#boot .boot-lines {
+  width: min(560px, 88vw);
+  font-size: 13px;
+  white-space: pre-wrap;
+}
+#boot .cursor {
+  display: inline-block;
+  width: 8px;
+  height: 15px;
+  background: var(--green);
+  vertical-align: -2px;
+  animation: blink 0.85s step-start infinite;
+}
+@keyframes blink { 50% { opacity: 0; } }
+
+/* ------------------------------------------------------------------ *
+ * Frame: header / main grid / status bar                              *
+ * ------------------------------------------------------------------ */
+#frame {
+  display: grid;
+  grid-template-rows: 44px 1fr 28px;
+  height: 100vh;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--green-dim);
+  background: #000;
+}
+.logo-mark {
+  color: var(--green-bright);
+  font-weight: 700;
+  font-size: 15px;
+  text-shadow: var(--glow);
+  letter-spacing: 1px;
+}
+.wordmark {
+  font-weight: 700;
+  letter-spacing: 3px;
+  font-size: 13px;
+}
+.wordmark em { font-style: normal; color: var(--green-dim); }
+.header-spacer { flex: 1; }
+.header-item {
+  color: var(--green-dim);
+  font-size: 11px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+.header-item b { color: var(--green); font-weight: 400; }
+#clock { min-width: 88px; text-align: right; }
+
+main {
+  display: grid;
+  grid-template-columns: 268px 1fr;
+  min-height: 0;
+}
+
+/* ------------------------------------------------------------------ *
+ * Sidebar: stage toggles + parameters                                 *
+ * ------------------------------------------------------------------ */
+aside {
+  border-right: 1px solid var(--green-dim);
+  background: var(--panel);
+  padding: 14px 14px 18px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.side-title {
+  font-size: 11px;
+  letter-spacing: 3px;
+  color: var(--green-dim);
+  text-transform: uppercase;
+  border-bottom: 1px dashed rgba(0, 244, 142, 0.25);
+  padding-bottom: 6px;
+}
+.side-title::before { content: "> "; }
+
+.stage-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 3px 0;
+  cursor: pointer;
+  user-select: none;
+}
+.stage-row input { display: none; }
+.stage-marker {
+  width: 9px;
+  height: 9px;
+  background: var(--green-faint);
+  border: 1px solid var(--green-dim);
+  flex: none;
+  transition: background 0.15s;
+}
+.stage-row.on .stage-marker { background: var(--green); box-shadow: var(--glow); }
+.stage-row.off { color: var(--green-dim); }
+.stage-row .stage-name { letter-spacing: 1px; }
+.stage-row .stage-num { margin-left: auto; color: var(--green-dim); font-size: 10px; }
+
+/* breathing pulse while a stage is executing */
+.stage-row.active .stage-marker {
+  animation: breathe 0.7s ease-in-out infinite;
+}
+@keyframes breathe {
+  0%, 100% { transform: scale(1); box-shadow: 0 0 3px rgba(0, 244, 142, 0.4); }
+  50%      { transform: scale(1.5); box-shadow: 0 0 12px rgba(0, 255, 60, 0.9); }
+}
+
+.param { margin-bottom: 10px; }
+.param label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  letter-spacing: 1px;
+  color: var(--green-dim);
+  text-transform: uppercase;
+  margin-bottom: 3px;
+}
+.param label output { color: var(--green); }
+.param input[type="number"] {
+  width: 100%;
+  background: #000;
+  border: 1px solid var(--green-dim);
+  color: var(--green);
+  font-family: var(--mono);
+  font-size: 13px;
+  padding: 5px 8px;
+  outline: none;
+}
+.param input[type="number"]:focus { border-color: var(--green); box-shadow: var(--glow); }
+.param input[type="range"] {
+  width: 100%;
+  appearance: none;
+  height: 2px;
+  background: var(--green-dim);
+  outline: none;
+}
+.param input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 10px;
+  height: 14px;
+  background: var(--green);
+  box-shadow: var(--glow);
+  cursor: pointer;
+}
+
+/* ------------------------------------------------------------------ *
+ * Buttons: terminal commands with hover flicker                       *
+ * ------------------------------------------------------------------ */
+.btn {
+  display: block;
+  width: 100%;
+  background: var(--green-faint);
+  border: 1px solid var(--green);
+  color: var(--green);
+  font-family: var(--mono);
+  font-size: 13px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  padding: 10px 12px;
+  text-align: left;
+  cursor: pointer;
+  text-shadow: var(--glow);
+}
+.btn::before { content: "> "; }
+.btn:hover { animation: flicker 0.1s step-start infinite; background: rgba(0, 244, 142, 0.22); }
+.btn:active { transform: translateY(1px); }
+.btn:disabled { opacity: 0.35; cursor: default; animation: none; }
+.btn.secondary { border-color: var(--green-dim); background: transparent; }
+@keyframes flicker {
+  0%   { color: var(--green); background: rgba(0, 244, 142, 0.22); }
+  50%  { color: #000; background: var(--green); }
+  100% { color: var(--green); background: rgba(0, 244, 142, 0.22); }
+}
+
+#verdict {
+  font-size: 11px;
+  letter-spacing: 1px;
+  min-height: 34px;
+  padding: 6px 8px;
+  border: 1px dashed rgba(0, 244, 142, 0.25);
+  color: var(--green-dim);
+  white-space: pre-wrap;
+}
+#verdict.pass { color: var(--green-bright); border-color: var(--green); }
+#verdict.fail { color: #ff3c5a; border-color: #ff3c5a; text-shadow: 0 0 6px rgba(255, 60, 90, 0.5); }
+
+/* ------------------------------------------------------------------ *
+ * Editor panes                                                        *
+ * ------------------------------------------------------------------ */
+#editors {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-width: 0;
+  min-height: 0;
+}
+.pane {
+  display: grid;
+  grid-template-rows: 30px 1fr;
+  min-width: 0;
+  min-height: 0;
+  /* notched frame corners: angled cuts, no border-radius */
+  clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
+  background: var(--panel);
+  border: 1px solid rgba(0, 244, 142, 0.3);
+  margin: 12px 6px 12px 12px;
+}
+.pane:last-child { margin: 12px 12px 12px 6px; }
+.pane-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px;
+  border-bottom: 1px solid rgba(0, 244, 142, 0.25);
+  font-size: 11px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--green-dim);
+}
+.pane-head b { color: var(--green); font-weight: 400; }
+.pane-head .spacer { flex: 1; }
+.icon-btn {
+  background: none;
+  border: 1px solid var(--green-dim);
+  color: var(--green);
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 1px;
+  padding: 2px 8px;
+  cursor: pointer;
+  text-transform: uppercase;
+}
+.icon-btn:hover { background: var(--green); color: #000; animation: flicker 0.1s step-start infinite; }
+
+.editor {
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  min-height: 0;
+}
+.gutter {
+  padding: 10px 0;
+  text-align: right;
+  color: rgba(0, 244, 142, 0.3);
+  background: rgba(0, 244, 142, 0.03);
+  border-right: 1px solid rgba(0, 244, 142, 0.15);
+  overflow: hidden;
+  user-select: none;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.gutter div { padding-right: 10px; }
+textarea.code {
+  width: 100%;
+  height: 100%;
+  resize: none;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--green);
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.6;
+  padding: 10px 12px;
+  caret-color: var(--green-bright);
+  white-space: pre;
+  overflow: auto;
+  text-shadow: 0 0 3px rgba(0, 244, 142, 0.25);
+}
+textarea.code::placeholder { color: rgba(0, 244, 142, 0.3); }
+
+/* ------------------------------------------------------------------ *
+ * Status bar: measurement strip                                       *
+ * ------------------------------------------------------------------ */
+footer {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  border-top: 1px solid var(--green-dim);
+  background: #000;
+  font-size: 11px;
+  letter-spacing: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.stat { padding: 0 14px; color: var(--green-dim); border-right: 1px solid rgba(0, 244, 142, 0.18); }
+.stat b { color: var(--green); font-weight: 400; }
+.stat:last-child { border-right: 0; margin-left: auto; border-left: 1px solid rgba(0, 244, 142, 0.18); }
+
+/* ------------------------------------------------------------------ *
+ * Responsive: stack panes                                             *
+ * ------------------------------------------------------------------ */
+@media (max-width: 980px) {
+  #frame { grid-template-rows: 40px 1fr 26px; }
+  main { grid-template-columns: 1fr; grid-template-rows: auto 1fr; overflow-y: auto; }
+  aside { border-right: 0; border-bottom: 1px solid var(--green-dim); }
+  #editors { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
+  .pane, .pane:last-child { margin: 8px 10px; }
+  html, body { overflow: auto; }
+}
