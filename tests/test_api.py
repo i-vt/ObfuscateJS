@@ -71,7 +71,7 @@ class TestObfuscateApiFunction:
     def test_stage_subset(self):
         result, error = server.obfuscate_api({"code": PAYLOAD, "stages": ["base64"]})
         assert error is None
-        assert result["output"].startswith('eval(atob("')
+        assert result["output"].startswith('eval(decodeURIComponent(escape(atob("')
 
     @pytest.mark.parametrize("payload,fragment", [
         ({}, "code"),

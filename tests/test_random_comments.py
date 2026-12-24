@@ -58,3 +58,17 @@ class TestAddRandomComments:
 def test_output_still_parses():
     out = comments.add_random_comments_to_js(SAMPLE, probability=1.0, rng=random.Random(3))
     assert node_check(out)
+
+
+class TestTemplateLiteralSafety:
+    TPL = 'var t = `line1\nline2`;\nconsole.log(JSON.stringify(t));\n'
+
+    @requires_node
+    def test_comments_do_not_alter_template(self):
+        out = comments.add_random_comments_to_js(self.TPL, probability=1.0,
+                                                 rng=random.Random(0))
+        assert node_check(out)
+        import subprocess
+        from conftest import node_run
+        _, stdout, _ = node_run(out)
+        assert stdout == '"line1\\nline2"\n'

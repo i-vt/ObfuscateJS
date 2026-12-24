@@ -1,16 +1,20 @@
 """Stage (new): Obfuscate string literals with random hex/unicode escape sequences.
 
 "hello world" becomes e.g. "\\x68\\u0065l\\x6c\\u006f ..." - identical at runtime,
-but unreadable in source form. Only simple double-quoted ASCII strings without
+but unreadable in source form. Only simple printable-ASCII strings without
 existing escapes are touched, so the transformation is always semantics-preserving.
+Escapes are never applied to non-ASCII characters: a \\x escape reads exactly two
+hex digits in JavaScript, so anything above U+00FF would be corrupted.
 """
 import argparse
 import random
 import re
 
-# Quoted strings of printable ASCII with no quotes, backslashes or newlines.
-# The backreference ensures the closing quote matches the opening one.
-STRING_RE = re.compile(r'''(?P<quote>["'])(?P<content>[^\\"'\n\x00-\x1f\x7f]{2,120})(?P=quote)''')
+# Quoted strings of printable ASCII (space..~, excluding quotes and backslash)
+# with no existing escapes. The backreference makes the closing quote match.
+STRING_RE = re.compile(
+    r'''(?P<quote>["'])(?P<content>[\x20-\x21\x23-\x26\x28-\x5b\x5d-\x7e]{2,120})(?P=quote)'''
+)
 
 
 def escape_char(ch, rng):
@@ -23,6 +27,7 @@ def escape_char(ch, rng):
 def escape_string_content(content, rng=None, escape_ratio=0.85):
     """Escape most characters of a string's content; a few stay readable."""
     rng = rng or random
+    escape_ratio = max(0.0, min(1.0, escape_ratio))
     return ''.join(
         escape_char(ch, rng) if rng.random() < escape_ratio else ch
         for ch in content
@@ -32,6 +37,7 @@ def escape_string_content(content, rng=None, escape_ratio=0.85):
 def obfuscate_strings(js_code, ratio=0.8, rng=None):
     """Rewrite `ratio` of eligible string literals using escape sequences."""
     rng = rng or random
+    ratio = max(0.0, min(1.0, ratio))
 
     def repl(match):
         if rng.random() < ratio:

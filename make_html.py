@@ -1,14 +1,21 @@
 """Embed the final obfuscated JS into the HTML test-page template."""
 import argparse
+import re
 
 PLACEHOLDER = "// ThisIsAPlaceholder438u24iu3riujas70983274028734"
+
+# A raw "</script>" inside the embedded code would end the script element
+# early. "<\/script>" is the same character sequence at runtime (the escape is
+# valid inside strings, comments, and regex literals) but inert in HTML.
+SCRIPT_CLOSE_RE = re.compile(r"</script", re.IGNORECASE)
 
 
 def build_html(template: str, replacement: str, placeholder: str = PLACEHOLDER) -> str:
     """Return the template with the placeholder swapped for the script."""
     if placeholder not in template:
         raise ValueError(f"Placeholder not found in template: {placeholder!r}")
-    return template.replace(placeholder, replacement)
+    safe = SCRIPT_CLOSE_RE.sub("<\\/script", replacement)
+    return template.replace(placeholder, safe)
 
 
 def main(argv=None):

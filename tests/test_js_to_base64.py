@@ -13,8 +13,8 @@ from conftest import PROJECT_ROOT, node_run, requires_node
 class TestWrapper:
     def test_output_format(self):
         out = JsToBase64.js_to_base64_wrapper('console.log("hi");')
-        assert out.startswith('eval(atob("')
-        assert out.endswith('"));')
+        assert out.startswith('eval(decodeURIComponent(escape(atob("')
+        assert out.endswith('"))));')
 
     def test_base64_roundtrip_ascii(self):
         code = 'var x = 1; console.log(x);'
@@ -28,7 +28,8 @@ class TestWrapper:
         assert base64.b64decode(payload).decode("utf-8") == code
 
     def test_empty_code(self):
-        assert JsToBase64.js_to_base64_wrapper("") == 'eval(atob(""));'
+        assert JsToBase64.js_to_base64_wrapper("") == \
+            'eval(decodeURIComponent(escape(atob(""))));'
 
 
 @requires_node
@@ -40,6 +41,15 @@ class TestExecution:
         assert rc == 0
         assert stdout == "base64 stage works\n"
 
+    def test_wrapper_executes_unicode_code(self):
+        # atob() alone decodes to a Latin-1 byte string; the wrapper must
+        # round-trip UTF-8 so non-ASCII payloads are not corrupted.
+        code = 'console.log("héllo ✓ 中文 \U0001F600");'
+        wrapped = JsToBase64.js_to_base64_wrapper(code)
+        rc, stdout, _ = node_run(wrapped)
+        assert rc == 0
+        assert stdout == "héllo ✓ 中文 \U0001F600\n"
+
 
 class TestCLI:
     def test_cli_code_flag(self):
@@ -48,7 +58,7 @@ class TestCLI:
             capture_output=True, text=True,
         )
         assert result.returncode == 0
-        assert result.stdout.strip().startswith('eval(atob("')
+        assert result.stdout.strip().startswith('eval(decodeURIComponent(escape(atob("')
 
     def test_cli_missing_file_exits_nonzero(self):
         result = subprocess.run(

@@ -1,0 +1,1 @@
+var r=(function(){var x=1;var y=2;return function(){return x+++y++;};})();console.log(r(),r(),r());var s="semi;colon;heavy";console.log(s.split(";").length);for(var i=0,a=[];i<5;i++)a.push(i*2);console.log(a.join(","));

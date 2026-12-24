@@ -38,6 +38,20 @@ class TestObfuscateStrings:
         code = 'var s = "already \\x41 escaped";'
         assert esc.obfuscate_strings(code, ratio=1.0, rng=random.Random(1)) == code
 
+    def test_non_ascii_strings_untouched(self):
+        # A \x escape reads exactly two hex digits in JS, so escaping any
+        # char above U+00FF would corrupt it; such strings must be skipped.
+        code = 'var s = "héllo 中文 \U0001F600";'
+        assert esc.obfuscate_strings(code, ratio=1.0, rng=random.Random(1)) == code
+
+    @requires_node
+    def test_non_ascii_runtime_values_identical(self):
+        original = 'console.log("héllo 中文 \U0001F600");'
+        obfuscated = esc.obfuscate_strings(original, ratio=1.0, rng=random.Random(6))
+        rc, stdout, _ = node_run(obfuscated)
+        assert rc == 0
+        assert stdout == "héllo 中文 \U0001F600\n"
+
     def test_single_quoted_strings_also_escaped(self):
         code = "var s = 'keep me';"
         out = esc.obfuscate_strings(code, ratio=1.0, rng=random.Random(1))

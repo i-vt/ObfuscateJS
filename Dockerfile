@@ -63,7 +63,7 @@ USER root
 RUN apt-get update \
     && apt-get install -y --no-install-recommends nodejs \
     && rm -rf /var/lib/apt/lists/* \
-    && pip install --no-cache-dir pytest
+    && pip install --no-cache-dir pytest hypothesis
 
 COPY tests/ ./tests/
 

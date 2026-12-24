@@ -24,6 +24,19 @@ class TestBuildHtml:
         out = make_html.build_html("<!-- CODE -->", "var a = 1;", placeholder="<!-- CODE -->")
         assert out == "var a = 1;"
 
+    def test_script_close_tag_is_neutralized(self):
+        # a raw "</script>" inside the payload would end the script element
+        # early in the generated page
+        out = make_html.build_html(TEMPLATE, 'var s = "</script>";')
+        assert "</script>" not in out.split("</script></html>")[0]
+        assert "<\\/script" in out
+
+    def test_script_close_tag_case_insensitive(self):
+        out = make_html.build_html(TEMPLATE, 'var s = "</ScRiPt>";')
+        # the matched prefix is replaced; the raw closing tag must be gone
+        assert "</ScRiPt" not in out
+        assert "<\\/script" in out
+
 
 class TestCLI:
     def test_cli_embeds_script(self, tmp_path):

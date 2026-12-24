@@ -33,7 +33,7 @@ fi
 
 # Port comes from config.ini (default 32552).
 PORT=$(grep -E '^[[:space:]]*port[[:space:]]*=' config.ini 2>/dev/null \
-       | head -1 | cut -d= -f2 | tr -d '[:space:]')
+       | head -1 | cut -d= -f2 | sed 's/#.*//' | tr -d '[:space:]')
 PORT=${PORT:-32552}
 
 echo "[+] Installing to $INSTALL_DIR..."

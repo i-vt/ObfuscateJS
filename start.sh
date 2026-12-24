@@ -12,7 +12,7 @@ NAME="obfuscatejs"
 
 # Read the port from config.ini, falling back to the default.
 PORT=$(grep -E '^[[:space:]]*port[[:space:]]*=' config.ini 2>/dev/null \
-       | head -1 | cut -d= -f2 | tr -d '[:space:]')
+       | head -1 | cut -d= -f2 | sed 's/#.*//' | tr -d '[:space:]')
 PORT=${PORT:-32552}
 
 if [[ "${1:-}" == "--build" ]] || ! docker image inspect "$IMAGE" >/dev/null 2>&1; then

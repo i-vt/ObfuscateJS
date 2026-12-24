@@ -90,3 +90,16 @@ class TestInjectCodeCaves:
             pytest.skip("deadcode corpus not present")
         out = dead.inject_code_caves(SAMPLE, num_caves=10, rng=random.Random(9), js_files=files)
         assert node_check(out)
+
+
+class TestTemplateLiteralSafety:
+    TPL = 'var t = `line1\nline2`;\nconsole.log(JSON.stringify(t));\n'
+
+    @requires_node
+    def test_caves_do_not_alter_template(self):
+        out = dead.inject_code_caves(self.TPL, num_caves=15,
+                                     rng=random.Random(0), js_files=[])
+        assert node_check(out)
+        from conftest import node_run
+        _, stdout, _ = node_run(out)
+        assert stdout == '"line1\\nline2"\n'

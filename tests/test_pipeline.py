@@ -15,6 +15,24 @@ class TestRunPipeline:
         with pytest.raises(ValueError, match="Unknown stage"):
             obfuscate.run_pipeline("var x = 1;", stages=["bogus"])
 
+    def test_vsplit_requires_chunks(self):
+        with pytest.raises(ValueError, match="requires stage 'chunks'"):
+            obfuscate.run_pipeline("var x = 1;", stages=["varsplit"])
+
+    def test_vsplit_after_chunks_ok(self, deadcode_dir):
+        out = obfuscate.run_pipeline(PAYLOAD, stages=["chunks", "varsplit"],
+                                     seed=1, deadcode_dir=deadcode_dir)
+        assert "var" in out
+
+    @requires_node
+    def test_unicode_payload_executes_identically(self, deadcode_dir):
+        payload = 'console.log("héllo 中文 \U0001F600");\n'
+        obfuscated = obfuscate.run_pipeline(payload, seed=3, declaration_count=20,
+                                            cave_count=3, deadcode_dir=deadcode_dir)
+        rc, stdout, stderr = node_run(obfuscated)
+        assert rc == 0, stderr
+        assert stdout == "héllo 中文 \U0001F600\n"
+
     def test_deterministic_with_seed(self, deadcode_dir):
         a = obfuscate.run_pipeline(PAYLOAD, seed=42, declaration_count=20,
                                    cave_count=5, deadcode_dir=deadcode_dir)
@@ -37,7 +55,7 @@ class TestRunPipeline:
 
     def test_stage_subset(self):
         out = obfuscate.run_pipeline(PAYLOAD, stages=["base64"], seed=1)
-        assert out.startswith('eval(atob("')
+        assert out.startswith('eval(decodeURIComponent(escape(atob("')
 
     def test_skip_via_stage_filtering(self, deadcode_dir):
         stages = [s for s in obfuscate.STAGES if s not in ("comments", "deadcode")]

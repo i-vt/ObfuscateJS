@@ -4,6 +4,8 @@ import random
 import re
 import string
 
+from jslineguard import safe_boundaries
+
 # Sample dictionary list (can be extended or replaced with a full word list)
 dictionary_words = [
     'hello', 'world', 'function', 'variable', 'object', 'string', 'number',
@@ -30,13 +32,15 @@ def generate_random_words(n=15, dict_ratio=0.9, rng=None):
 
 def add_random_comments_to_js(js_code, probability=0.15, rng=None):
     rng = rng or random
-    lines = js_code.splitlines()
+    lines = js_code.split("\n")
+    # Only comment at boundaries where a new line cannot change the program:
+    # never inside a template literal, string, or block comment.
+    boundaries = set(safe_boundaries(js_code))
     output = []
 
-    for line in lines:
-        if FUNCTION_PATTERN.search(line):
-            output.append(f"// {generate_random_words(rng=rng)}")
-        elif rng.random() < probability:
+    for k, line in enumerate(lines):
+        if k in boundaries and (FUNCTION_PATTERN.search(line)
+                                or rng.random() < probability):
             output.append(f"// {generate_random_words(rng=rng)}")
         output.append(line)
 

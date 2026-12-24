@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+verifier/
+data/
+.git/

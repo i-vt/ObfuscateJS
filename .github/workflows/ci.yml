@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install test dependencies
+        run: pip install pytest hypothesis
+
+      - name: Run unit and end-to-end tests
+        run: python3 -m pytest tests/ -q
+
+      - name: Run robustness harness (both engines, 27 payloads)
+        run: python3 verifier/v1/harness.py
+
+      - name: Run API robustness checks
+        run: python3 verifier/v1/check_server.py
+
+      - name: Run randomized fuzz round
+        run: python3 verifier/v1/fuzz.py --count 120
+
+      - name: Build Docker image
+        run: docker build -t obfuscatejs:ci .

@@ -34,19 +34,36 @@ def split_base64(s, min_chunk=3, max_chunk=10, rng=None):
 def obfuscate_encoded_js(b64_string, rng=None):
     rng = rng or random
     chunks = split_base64(b64_string, rng=rng)
-    arr_var = random_var(rng=rng)
-    joiner_var = random_var(rng=rng)
-    atob_var = random_var(rng=rng)
-    func_var = random_var(rng=rng)
+    # The four helper names must differ from each other: a collision such as
+    # atob_var == joiner_var would overwrite the joined payload before use.
+    used = set()
+
+    def fresh_name():
+        name = random_var(rng=rng)
+        while name in used:
+            name = random_var(rng=rng)
+        used.add(name)
+        return name
+
+    arr_var = fresh_name()
+    joiner_var = fresh_name()
+    atob_var = fresh_name()
+    unesc_var = fresh_name()
+    esc_var = fresh_name()
+    func_var = fresh_name()
 
     array_js = "[" + ','.join(f'"{chunk}"' for chunk in chunks) + "]"
 
+    # escape() + decodeURIComponent() turn atob()'s Latin-1 byte string back
+    # into proper UTF-8 text, so payloads with non-ASCII characters survive.
     return f"""(function() {{
     var {arr_var} = {array_js};
     var {joiner_var} = {arr_var}.join("");
     var {atob_var} = this["\\x61\\x74\\x6f\\x62"];
+    var {unesc_var} = this["\\x64\\x65\\x63\\x6f\\x64\\x65\\x55\\x52\\x49\\x43\\x6f\\x6d\\x70\\x6f\\x6e\\x65\\x6e\\x74"];
+    var {esc_var} = this["\\x65\\x73\\x63\\x61\\x70\\x65"];
     var {func_var} = Function;
-    {func_var}({atob_var}({joiner_var}))();
+    {func_var}({unesc_var}({esc_var}({atob_var}({joiner_var}))))();
 }})();"""
 
 

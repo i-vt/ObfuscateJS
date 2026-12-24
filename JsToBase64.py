@@ -11,9 +11,15 @@ def js_to_base64(js_code: str) -> str:
 
 
 def js_to_base64_wrapper(js_code: str) -> str:
-    """Encodes JavaScript code into base64 and wraps it for execution."""
+    """Encodes JavaScript code into base64 and wraps it for execution.
+
+    atob() decodes to a byte string (Latin-1), so escape() re-encodes the
+    bytes and decodeURIComponent() interprets them as UTF-8 again. Without
+    this round trip, any non-ASCII character in the payload turns into
+    mojibake at runtime.
+    """
     encoded_js = js_to_base64(js_code)
-    return f'eval(atob("{encoded_js}"));'
+    return f'eval(decodeURIComponent(escape(atob("{encoded_js}"))));'
 
 
 def main(argv=None):

@@ -4,6 +4,8 @@ import random
 import string
 import sys
 
+from jslineguard import safe_boundaries
+
 
 def generate_random_name(length=None, rng=None, used=None):
     rng = rng or random
@@ -34,23 +36,27 @@ def inject_random_vars(js_code, count=5, rng=None):
     rng = rng or random
     if count <= 0:
         return js_code
-    lines = js_code.splitlines()
-    total_lines = len(lines)
+    lines = js_code.split("\n")
+    # Only inject at boundaries where a new line cannot change the program:
+    # never inside a template literal, string, or block comment.
+    boundaries = safe_boundaries(js_code)
+    if not boundaries:
+        return js_code
     # choices() (not sample()) so `count` is honored exactly, even when it
-    # exceeds the line count - several declarations may share a position.
-    insert_positions = sorted(rng.choices(range(total_lines + 1), k=max(0, count)))
+    # exceeds the boundary count - several declarations may share a position.
+    insert_positions = sorted(rng.choices(boundaries, k=max(0, count)))
 
     used_names = set()
     declarations = [generate_random_var(rng=rng, used=used_names) for _ in insert_positions]
 
     new_lines = []
     injection_idx = 0
-    for i in range(total_lines + 1):
+    for i in range(len(lines) + 1):
         # while (not if): several declarations may share the same position
         while injection_idx < len(insert_positions) and i == insert_positions[injection_idx]:
             new_lines.append(declarations[injection_idx])
             injection_idx += 1
-        if i < total_lines:
+        if i < len(lines):
             new_lines.append(lines[i])
 
     return "\n".join(new_lines)

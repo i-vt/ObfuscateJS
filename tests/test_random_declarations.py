@@ -68,3 +68,15 @@ class TestInjectRandomVars:
 def test_output_still_parses():
     out = decl.inject_random_vars(SAMPLE, count=20, rng=random.Random(7))
     assert node_check(out)
+
+
+class TestTemplateLiteralSafety:
+    TPL = 'var t = `line1\nline2`;\nconsole.log(JSON.stringify(t));\n'
+
+    @requires_node
+    def test_declarations_do_not_alter_template(self):
+        out = decl.inject_random_vars(self.TPL, count=30, rng=random.Random(0))
+        assert node_check(out)
+        from conftest import node_run
+        _, stdout, _ = node_run(out)
+        assert stdout == '"line1\\nline2"\n'

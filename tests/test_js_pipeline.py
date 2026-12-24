@@ -34,7 +34,7 @@ class TestBase64Stage:
         assert_node_ok(r"""
             const code = 'console.log("héllo ✓");';
             const wrapped = O.jsToBase64Wrapper(code);
-            if (!wrapped.startsWith('eval(atob("') || !wrapped.endsWith('"));'))
+            if (!wrapped.startsWith('eval(decodeURIComponent(escape(atob("') || !wrapped.endsWith('"))));'))
                 throw new Error('bad wrapper format');
             const payload = wrapped.match(/atob\("([A-Za-z0-9+/=]*)"\)/)[1];
             if (Buffer.from(payload, 'base64').toString('utf-8') !== code)
@@ -107,6 +107,12 @@ class TestRunPipeline:
             catch (e) { if (!/Unknown stage/.test(e.message)) throw e; }
         """)
 
+    def test_vsplit_requires_chunks(self):
+        assert_node_ok(r"""
+            try { O.runPipeline('var x=1;', { stages: ['varsplit'] }); throw new Error('no raise'); }
+            catch (e) { if (!/requires stage 'chunks'/.test(e.message)) throw e; }
+        """)
+
     def test_execution_equivalence(self):
         # Full pipeline, then execute the result in this same Node process and
         # capture console.log output for comparison.
@@ -123,6 +129,22 @@ class TestRunPipeline:
             orig(logs.join('\n'));
         """)
         assert out == "JS pipeline test\nanswer: 42\n"
+
+    def test_execution_equivalence_unicode(self):
+        # the UTF-8 escape/decode round trip must keep non-ASCII payloads intact
+        out = assert_node_ok(r"""
+            const payload = 'console.log("héllo \u{4e2d}\u{6587} \u{1F600}");';
+            const { output } = O.runPipeline(payload, {
+                seed: 42, declarationCount: 30, caveCount: 5,
+            });
+            const logs = [];
+            const orig = console.log;
+            console.log = (...args) => logs.push(args.join(' '));
+            new Function(output)();
+            console.log = orig;
+            orig(logs.join('\n'));
+        """)
+        assert out == "héllo 中文 \U0001F600\n"
 
     def test_execution_equivalence_with_real_corpus(self):
         if not os.path.isdir(os.path.join(PROJECT_ROOT, "deadcode")):

@@ -4,6 +4,8 @@ import os
 import random
 import string
 
+from jslineguard import braces_balanced, safe_boundaries
+
 # Used when the deadcode directory is missing or empty, so the stage still works.
 FALLBACK_SNIPPETS = [
     "var _unused0 = function (x) { return x * x; };",
@@ -47,15 +49,50 @@ def get_all_js_files(directory='./deadcode'):
 
 
 def get_random_js(js_files=None, rng=None):
-    """Return the contents of a random corpus file, or a fallback snippet."""
+    """Return the contents of a random corpus file, or a fallback snippet.
+
+    Corpus files are read once and cached; files whose brackets are not
+    balanced (string/comment aware) are dropped, because a cave body that
+    does not parse would break the whole obfuscated output.
+    """
     rng = rng or random
     if js_files is None:
         js_files = get_all_js_files()
     if js_files:
-        file_selected = rng.choice(js_files)
-        with open(file_selected, "r", encoding='utf-8', errors='ignore') as f:
-            return f.read()
+        bodies = _corpus_bodies(js_files)
+        if bodies:
+            return rng.choice(bodies)
     return rng.choice(FALLBACK_SNIPPETS)
+
+
+_CORPUS_CACHE = {}
+
+
+def _corpus_bodies(js_files):
+    """Cached, balance-validated contents of the corpus files."""
+    bodies = []
+    for path in js_files:
+        try:
+            mtime = os.path.getmtime(path)
+        except OSError:
+            continue
+        cached = _CORPUS_CACHE.get(path)
+        if cached and cached[0] == mtime:
+            if cached[1] is not None:
+                bodies.append(cached[1])
+            continue
+        try:
+            with open(path, "r", encoding='utf-8', errors='ignore') as f:
+                body = f.read()
+        except OSError:
+            _CORPUS_CACHE[path] = (mtime, None)
+            continue
+        if braces_balanced(body):
+            _CORPUS_CACHE[path] = (mtime, body)
+            bodies.append(body)
+        else:
+            _CORPUS_CACHE[path] = (mtime, None)
+    return bodies
 
 
 def generate_code_cave(rng=None, js_files=None):
@@ -67,15 +104,22 @@ def generate_code_cave(rng=None, js_files=None):
 
 def inject_code_caves(js_code, num_caves=3, rng=None, js_files=None):
     rng = rng or random
-    lines = js_code.splitlines()
-    if not lines:
+    if num_caves <= 0 or not js_code:
         return js_code
-    # choices() (not sample()) so num_caves is honored even when it exceeds the
-    # line count - several caves may then share an insertion point.
-    insertion_points = sorted(rng.choices(range(len(lines)), k=num_caves))
-    for i, point in enumerate(insertion_points):
+    lines = js_code.split("\n")
+    boundaries = safe_boundaries(js_code)
+    for _ in range(num_caves):
+        if not boundaries:
+            break
+        point = rng.choice(boundaries)
         cave = generate_code_cave(rng=rng, js_files=js_files)
-        lines.insert(point + i, cave)
+        cave_lines = cave.split("\n")
+        lines[point:point] = cave_lines
+        # Every cave ends with a closing brace line, so boundaries below the
+        # insertion stay valid; only shift them by the cave's line count.
+        delta = len(cave_lines)
+        boundaries = ([b for b in boundaries if b <= point]
+                      + [b + delta for b in boundaries if b > point + delta])
     return "\n".join(lines)
 
 

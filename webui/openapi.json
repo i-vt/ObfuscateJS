@@ -1,0 +1,121 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "ObfuscateJS API",
+    "version": "2.1.0",
+    "description": "Multi-stage JavaScript obfuscation pipeline. All write endpoints require the X-API-Key header when OBF_API_KEY is configured, and are rate limited per client IP."
+  },
+  "servers": [{ "url": "/" }],
+  "paths": {
+    "/api/health": {
+      "get": {
+        "summary": "Service health, version, uptime, corpus size, and a cached pipeline self-test",
+        "responses": { "200": { "description": "Health report" } }
+      }
+    },
+    "/api/config": {
+      "get": {
+        "summary": "Host, port, stage list, and corpus size",
+        "responses": { "200": { "description": "Configuration" } }
+      }
+    },
+    "/api/corpus": {
+      "get": {
+        "summary": "Random dead-code snippets from the corpus",
+        "parameters": [
+          { "name": "n", "in": "query", "schema": { "type": "integer", "default": 8, "maximum": 50 } }
+        ],
+        "responses": {
+          "200": { "description": "Snippets plus total corpus size" },
+          "400": { "description": "Invalid n" }
+        }
+      }
+    },
+    "/api/obfuscate": {
+      "post": {
+        "summary": "Run the obfuscation pipeline",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["code"],
+                "properties": {
+                  "code": { "type": "string", "description": "JavaScript payload (max 512 KB)" },
+                  "seed": { "type": ["integer", "null"], "description": "Deterministic when set" },
+                  "stages": { "type": "array", "items": { "type": "string" }, "description": "Subset/order of: rename, flatten, numbers, stringarray, proxy, opaque, base64, chunks, varsplit, strings, comments, declarations, deadcode" },
+                  "declarations": { "type": "number", "default": 1500, "maximum": 20000 },
+                  "caves": { "type": "number", "default": 420, "maximum": 5000 },
+                  "stringRatio": { "type": "number", "default": 0.8, "minimum": 0, "maximum": 1 },
+                  "commentProbability": { "type": "number", "default": 0.15, "minimum": 0, "maximum": 1 },
+                  "async": { "type": "boolean", "description": "When true, return 202 with a job id instead of blocking" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "{ output, stats, seed }" },
+          "202": { "description": "Job accepted: { job_id, status }" },
+          "400": { "description": "Validation error with an error message" },
+          "401": { "description": "Missing or invalid API key" },
+          "429": { "description": "Rate limited; Retry-After header is set" }
+        }
+      }
+    },
+    "/api/obfuscate/batch": {
+      "post": {
+        "summary": "Obfuscate multiple payloads in one request (max 25 items)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["items"],
+                "properties": {
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": ["code"],
+                      "properties": {
+                        "name": { "type": "string" },
+                        "code": { "type": "string" },
+                        "seed": { "type": ["integer", "null"] },
+                        "stages": { "type": "array", "items": { "type": "string" } },
+                        "declarations": { "type": "number" },
+                        "caves": { "type": "number" },
+                        "stringRatio": { "type": "number" },
+                        "commentProbability": { "type": "number" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "{ results: [ { index, name, output|error, stats } ] }" },
+          "400": { "description": "Batch validation error" },
+          "401": { "description": "Missing or invalid API key" },
+          "429": { "description": "Rate limited" }
+        }
+      }
+    },
+    "/api/jobs/{job_id}": {
+      "get": {
+        "summary": "Poll an async obfuscation job",
+        "parameters": [
+          { "name": "job_id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "{ job_id, status: pending|running|done|failed, result?|error? }" },
+          "404": { "description": "No such job (or expired)" }
+        }
+      }
+    }
+  }
+}
