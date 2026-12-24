@@ -1,24 +1,53 @@
 # SBOM
 
-ObfuscateJS has **no third-party runtime dependencies**. The application
-(server, pipeline stages, web UI) runs on the Python 3 standard library
-(`http.server`, `json`, `base64`, `configparser`, `urllib`, `random`, `re`,
-`ast`, `argparse`) and vanilla browser JavaScript.
+ObfuscateJS has no third-party runtime dependencies. The application
+(server, pipeline stages, web UI server) runs on the Python 3 standard
+library (`http.server`, `json`, `base64`, `configparser`, `urllib`, `random`,
+`re`, `ast`, `argparse`) and vanilla browser JavaScript. The web UI is a
+static build; its build-time dependencies are pinned in
+`webapp/package-lock.json`.
 
-| Component | Version | Added | Last verified | Reason | Scope |
-|-----------|---------|-------|---------------|--------|-------|
-| Python (runtime) | 3.11+ / 3.12+ | project start | 2026-12-24 | runs server + pipeline stages | all `*.py` |
-| Node.js (dev/test only) | 18+ | project start | 2026-12-24 | executes obfuscated output in equivalence tests | `tests/` |
-| pytest (dev/test only) | 7+ | project start | 2026-12-24 | test runner | `tests/` |
-| Hypothesis (dev/test only) | 6+ | 2026-12-24 | 2026-12-24 | property-based scanner tests | `tests/test_property.py` |
-| Chromium/Playwright (dev/test only) | bundled | 2026-12-24 | 2026-12-24 | browser end-to-end UI verification | `verifier/` |
-| React + Vite + Tailwind (web UI build) | pinned in `webapp/package-lock.json` | 2026-12-24 | 2026-12-24 | workbench UI; builds to static files in `webui/` | `webapp/` |
-| @fontsource/space-grotesk, @fontsource/jetbrains-mono (UI fonts) | pinned in lockfile | 2026-12-24 | 2026-12-24 | bundled UI + code typography (self-hosted, no CDN) | `webapp/src/index.css` |
-| Caddy (optional, deploy only) | 2.x | 2026-12-24 | 2026-12-24 | automatic HTTPS when OBFUSCATE_DOMAIN is set | `deploy/install.sh` |
-| Google Fonts "Space Mono" (UI font) | — | project start | 2026-12-24 | terminal-style web UI typography | `webui/index.html` |
+Date convention: each entry lists the date added and the date it was last
+verified as still needed, in both locale time (Americas/New_York, UTC-5)
+and UTC.
 
-Notes:
-- UTC date 2026-12-24 corresponds to locale date 2026-12-24 (Americas/New_York).
-- The runtime container image (`python:3.12-slim`) and the Debian host install
-  need nothing beyond the entries above; tests skip automatically when Node is
-  absent.
+## Runtime
+
+| Name | Version / identifying marks | Date added | Last verified | Reason | Scope |
+|---|---|---|---|---|---|
+| Python | 3.11+ (3.12 in Docker) | project start | 2026-12-24 EST / 2026-12-25 UTC | runs the server and all pipeline stages | all `*.py` at the repository root, `server.py`, `obfuscate.py` |
+| Browser JavaScript (pipeline port) | ships with the repo as `webui/pipeline.js`, no build step | project start | 2026-12-24 EST / 2026-12-25 UTC | runs the full pipeline client-side in the web UI | `webui/pipeline.js`, loaded by `webapp/src/lib/obfuscate.ts` |
+
+## Web UI build-time (pinned in `webapp/package-lock.json`)
+
+| Name | Version / identifying marks | Date added | Last verified | Reason | Scope |
+|---|---|---|---|---|---|
+| React + Vite + Tailwind CSS | versions pinned in `webapp/package-lock.json` (Vite config in `webapp/vite.config.ts`, Tailwind config in `webapp/tailwind.config.js`) | 2026-12-24 EST / 2026-12-25 UTC | 2026-12-24 EST / 2026-12-25 UTC | builds the workbench UI into static files under `webui/` | `webapp/src/**`; output served from `webui/` |
+| @fontsource/space-grotesk | version pinned in `webapp/package-lock.json` | 2026-12-24 EST / 2026-12-25 UTC | 2026-12-24 EST / 2026-12-25 UTC | UI font, self-hosted so the PWA works offline | imported in `webapp/src/index.css` |
+| @fontsource/jetbrains-mono | version pinned in `webapp/package-lock.json` | 2026-12-24 EST / 2026-12-25 UTC | 2026-12-24 EST / 2026-12-25 UTC | editor and data font, self-hosted | imported in `webapp/src/index.css` |
+
+## Test and development only (not needed at runtime)
+
+| Name | Version / identifying marks | Date added | Last verified | Reason | Scope |
+|---|---|---|---|---|---|
+| Node.js | 18+ (20.x in CI and the Docker test target) | project start | 2026-12-24 EST / 2026-12-25 UTC | executes obfuscated output in the equivalence tests | `tests/` via `tests/conftest.py` (`node_run`, `node_check`) |
+| pytest | 7+ (`pip install pytest`) | project start | 2026-12-24 EST / 2026-12-25 UTC | test runner for the suite in `tests/` | `tests/**` |
+| Hypothesis | 6+ (`pip install hypothesis`) | 2026-12-24 EST / 2026-12-25 UTC | 2026-12-24 EST / 2026-12-25 UTC | property-based tests for the boundary scanner | `tests/test_property.py` |
+| Chromium / Playwright | bundled browser driven by the `playwright` Python package | 2026-12-24 EST / 2026-12-25 UTC | 2026-12-24 EST / 2026-12-25 UTC | browser end-to-end verification of the web UI | `verifier/v1/ui_test.py` |
+
+## Optional deployment component
+
+| Name | Version / identifying marks | Date added | Last verified | Reason | Scope |
+|---|---|---|---|---|---|
+| Caddy | 2.x (installed from the Debian repos when `OBFUSCATE_DOMAIN` is set) | 2026-12-24 EST / 2026-12-25 UTC | 2026-12-24 EST / 2026-12-25 UTC | automatic HTTPS reverse proxy in front of the app | `deploy/install.sh` writes `/etc/caddy/Caddyfile` |
+| Google Fonts "Space Mono" | referenced from `fonts.googleapis.com` in `webui/index.html` | project start | 2026-12-24 EST / 2026-12-25 UTC | terminal-style web UI typography in the built bundle | `webui/index.html` |
+
+## Verification notes
+
+- The Docker runtime image (`python:3.12-slim`) and the Debian host install
+  need nothing beyond the entries above.
+- Tests that execute JavaScript skip automatically when Node is absent, so
+  the suite runs with only Python and pytest installed.
+- The React build emits hashed assets under `webui/assets/`; those files are
+  build output, not dependencies, and are regenerated by
+  `cd webapp && npm ci && npm run build`.

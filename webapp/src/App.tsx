@@ -89,7 +89,7 @@ function Workbench() {
   const run = useCallback(async () => {
     if (running) return;
     if (!input.trim()) {
-      setVerdict({ kind: "fail", text: "Input is empty — paste or drop a JavaScript payload first." });
+      setVerdict({ kind: "fail", text: "Input is empty - paste or drop a JavaScript payload first." });
       return;
     }
     const id = ++runId.current;
@@ -108,7 +108,7 @@ function Workbench() {
           if (runId.current !== id) return;
           setActiveStage(stage);
           setStagesDone(idx);
-          setStatus({ text: "stage " + (idx + 1) + "/" + params.stages.length + " — " + stage, kind: "running" });
+          setStatus({ text: "stage " + (idx + 1) + "/" + params.stages.length + " - " + stage, kind: "running" });
         });
         result = r.output;
       }
@@ -141,17 +141,17 @@ function Workbench() {
     if (a.error || b.error) {
       setVerdict({
         kind: "fail",
-        text: "Mismatch — original: " + (a.error || "ok") + " | obfuscated: " + (b.error || "ok"),
+        text: "Mismatch - original: " + (a.error || "ok") + " | obfuscated: " + (b.error || "ok"),
       });
       return;
     }
     const same = JSON.stringify(a.logs) === JSON.stringify(b.logs);
     setVerdict(
       same
-        ? { kind: "pass", text: "Output identical — " + a.logs.length + " console line(s) match." }
+        ? { kind: "pass", text: "Output identical - " + a.logs.length + " console line(s) match." }
         : {
             kind: "fail",
-            text: "Mismatch — original: " + JSON.stringify(a.logs).slice(0, 90) +
+            text: "Mismatch - original: " + JSON.stringify(a.logs).slice(0, 90) +
                   " | obfuscated: " + JSON.stringify(b.logs).slice(0, 90),
           }
     );

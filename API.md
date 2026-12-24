@@ -1,9 +1,9 @@
-# API.md — ObfuscateJS REST API
+# API.md - ObfuscateJS REST API
 
 Base URL in these examples: `http://localhost:32552` (default port from
 `config.ini`; change it to your host). Every route speaks JSON. A machine
 readable OpenAPI 3 description of the live server is always available at
-`GET /openapi.json` — agents can self-configure from it.
+`GET /openapi.json` - agents can self-configure from it.
 
 Implementation: all routes live in `server.py` (stdlib only).
 
@@ -61,7 +61,7 @@ tells you whether you need `X-API-Key`.
 }
 ```
 
-The `stages` list is authoritative — never hardcode stage names.
+The `stages` list is authoritative - never hardcode stage names.
 
 ## `GET /api/corpus?n=8`
 
@@ -78,7 +78,7 @@ Runs the pipeline server-side. Body fields (only `code` is required):
 
 | Field | Type | Default | Limits / notes |
 |---|---|---|---|
-| `code` | string | — | required, non-empty; max 512 KB |
+| `code` | string | - | required, non-empty; max 512 KB |
 | `seed` | integer \| null | null (random) | fixed seed = reproducible output |
 | `preset` | string | `"medium"` | `light` \| `medium` \| `heavy`; `light` also restricts stages to `base64, chunks, varsplit, strings` |
 | `stages` | string[] | preset's set | subset of the stage list; `varsplit` requires `chunks` |
@@ -89,7 +89,7 @@ Runs the pipeline server-side. Body fields (only `code` is required):
 | `async` | boolean | false | true → `202` with a `job_id`, poll `GET /api/jobs/{id}` |
 
 Explicit fields always override the preset. For small payloads use
-`{"preset": "light"}` — the UI-sized defaults (`medium`/`heavy`) multiply
+`{"preset": "light"}` - the UI-sized defaults (`medium`/`heavy`) multiply
 output size by 100× or more.
 
 Response `200`:
@@ -102,7 +102,7 @@ Response `200`:
 }
 ```
 
-Async flow — submit with `"async": true`:
+Async flow - submit with `"async": true`:
 
 ```
 202  {"job_id": "0e398d19de988313", "status": "pending"}
@@ -148,7 +148,7 @@ Run order is fixed; disable stages you do not want. `base64 → chunks →
 varsplit → strings` is the classic encoding chain; the parser-based stages
 (`rename, flatten, numbers, stringarray, proxy, opaque`) run on the raw
 payload first and skip files they cannot prove safe (the response is still
-correct — the stage is a no-op).
+correct - the stage is a no-op).
 
 | Stage | Effect |
 |---|---|
@@ -215,7 +215,7 @@ sleep 1
 curl -s $BASE/api/jobs/$JOB
 ```
 
-### Python (stdlib only — no pip install needed)
+### Python (stdlib only - no pip install needed)
 
 Also shipped as [`scripts/obfuscate_api.py`](scripts/obfuscate_api.py).
 
@@ -281,7 +281,7 @@ if __name__ == "__main__":
     main()
 ```
 
-### Node.js (18+, global fetch — no npm install needed)
+### Node.js (18+, global fetch - no npm install needed)
 
 Also shipped as [`scripts/obfuscate_api.mjs`](scripts/obfuscate_api.mjs).
 

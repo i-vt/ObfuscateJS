@@ -71,7 +71,7 @@ class TestRename:
         assert "obj._0x" not in out
 
     def test_param_default_referencing_outer_var(self):
-        # regression: default-value idents must not be registered as params
+        # default-value identifiers must not be registered as parameters
         code = ("var base = 5;\n"
                 "function g(a, b) { return a + b; }\n"
                 "console.log(g(1), base);\n".replace("b) {", "b = base) {"))
@@ -127,8 +127,8 @@ class TestFlatten:
         assert rc == 0 and stdout == "pos neg\n"
 
     def test_let_const_body_skipped(self):
-        # regression: flattening lexical declarations into switch cases
-        # changes their TDZ and breaks execution
+        # flattening lexical declarations into switch cases changes
+        # their TDZ and breaks execution
         code = ("function f() {\n"
                 "    var x = x;\n"
                 "    let jam = JSON.stringify(x);\n"

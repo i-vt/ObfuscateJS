@@ -71,7 +71,7 @@ declare global {
   }
 }
 
-export const SAMPLE = `// sample payload — paste your own
+export const SAMPLE = `// sample payload - paste your own
 function fib(n) {
     return n <= 1 ? n : fib(n - 1) + fib(n - 2);
 }

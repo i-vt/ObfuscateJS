@@ -248,21 +248,34 @@ class TestConnectionHygiene:
         host, port = http_server.split("//")[1].split(":")
         sock = socket.create_connection((host, int(port)), timeout=10)
         body = b"x" * (server.MAX_BODY_BYTES + 1)
-        sock.sendall(b"POST /api/obfuscate HTTP/1.1\r\n"
-                     b"Host: x\r\nContent-Type: application/json\r\n"
-                     b"Content-Length: " + str(len(body)).encode() + b"\r\n\r\n" + body)
-        response = sock.recv(65536)
-        assert b"400" in response.split(b"\r\n")[0]
-        # the server must have closed the connection (or will after response)
-        sock.settimeout(5)
-        closed = False
         try:
-            sock.sendall(b"GET /api/health HTTP/1.1\r\nHost: x\r\n\r\n")
-            closed = sock.recv(65536) == b""
-        except OSError:
-            closed = True  # BrokenPipeError: peer closed the connection
-        assert closed, "connection must close after an unread body"
-        sock.close()
+            try:
+                sock.sendall(b"POST /api/obfuscate HTTP/1.1\r\n"
+                             b"Host: x\r\nContent-Type: application/json\r\n"
+                             b"Content-Length: " + str(len(body)).encode() + b"\r\n\r\n" + body)
+            except OSError:
+                pass  # the server may close before the 2 MB body finishes sending
+            # collect the whole response up to end-of-stream
+            response = b""
+            sock.settimeout(5)
+            try:
+                while True:
+                    chunk = sock.recv(65536)
+                    if not chunk:
+                        break
+                    response += chunk
+            except OSError:
+                pass
+            assert b"400" in response.split(b"\r\n")[0]
+            # a second request on this connection must be impossible
+            try:
+                sock.sendall(b"GET /api/health HTTP/1.1\r\nHost: x\r\n\r\n")
+                follow = sock.recv(65536)
+            except OSError:
+                follow = b""
+            assert follow == b"", "connection must close after an unread body"
+        finally:
+            sock.close()
 
 
 class TestRateBucketSweep:

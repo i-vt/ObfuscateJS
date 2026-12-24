@@ -21,10 +21,41 @@ ObfuscateJS is a multi-step JavaScript obfuscation toolkit designed to transform
 
 Stages 1-6 are parser-based: they tokenize the payload, build a scope tree,
 and refuse (return the payload unchanged) on constructs they cannot prove
-safe — classes, destructuring, `eval`, `with`, generators, `async`,
+safe - classes, destructuring, `eval`, `with`, generators, `async`,
 `import`/`export`. The lint stage (`--lint` / `JsLint.py`) explains what was
 skipped. Every stage accepts `--file/-f` or `--code/-c`, optional
 `--output/-o`, and `--seed` for reproducible output.
+
+```mermaid
+flowchart LR
+    A[Payload] --> R[rename]
+    R --> F[flatten]
+    F --> N[numbers]
+    N --> SA[stringarray]
+    SA --> P[proxy]
+    P --> OP[opaque]
+    OP --> B64[base64]
+    B64 --> CH[chunks]
+    CH --> VS[varsplit]
+    VS --> STR[strings]
+    STR --> CM[comments]
+    CM --> D[declarations]
+    D --> DC[deadcode]
+    DC --> OUT[Obfuscated output]
+```
+
+```mermaid
+flowchart TB
+    subgraph Browser
+        UI[React workbench - webui/] --> PJ[pipeline.js browser engine]
+    end
+    subgraph Server["server.py (stdlib only)"]
+        API["REST API - /api/obfuscate, batch, jobs"] --> PP[Python pipeline - obfuscate.py]
+        PP --> CORPUS[(deadcode corpus)]
+    end
+    UI -->|"POST /api/obfuscate"| API
+    PJ -. same stages, JS port .- PP
+```
 
 Useful runner options:
 ```
@@ -81,12 +112,12 @@ of every Python stage, loaded as a global and driven by the app). The interface:
   (browser / server) with API-key field, live byte/entropy stats, cursor position
 - **Verify** executes the original and the obfuscated payload in sandboxed
   iframes and proves their console output matches
-- **Presets & shareable URLs** — full parameter state lives in the location hash
-- **Files** — open, drag-and-drop, or paste `.js` files; multiple files are
+- **Presets & shareable URLs** - full parameter state lives in the location hash
+- **Files** - open, drag-and-drop, or paste `.js` files; multiple files are
   bundled and obfuscated together
-- **Input linting** — payload warnings shown next to the editor
-- **Themes** — dark and light, following `prefers-color-scheme` until overridden
-- **PWA** — installable, service worker caches the shell for offline use of the
+- **Input linting** - payload warnings shown next to the editor
+- **Themes** - dark and light, following `prefers-color-scheme` until overridden
+- **PWA** - installable, service worker caches the shell for offline use of the
   browser engine
 - keyboard: `Ctrl/Cmd+Enter` runs the pipeline; responsive down to 375px with an
   overlay control drawer
@@ -96,6 +127,19 @@ Rebuild after changing the UI:
 ```bash
 cd webapp && npm ci && npm run build && cp -r dist/* ../webui/
 ```
+
+Screenshots:
+
+| Dark | Light |
+|---|---|
+| ![ObfuscateJS workbench, dark theme](docs/images/ui-dark.png) | ![ObfuscateJS workbench, light theme](docs/images/ui-light.png) |
+
+Mobile (375px, control drawer open):
+
+![ObfuscateJS on a 375px viewport](docs/images/ui-mobile.png)
+
+The design tokens, component specs, and interaction rules for the interface
+are documented in [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md).
 
 ```
 python3 server.py          # http://localhost:32552
@@ -135,7 +179,7 @@ curl -X POST http://localhost:32552/api/obfuscate \
 ```
 `preset` (`light` / `medium` / `heavy`, default `medium`) bundles the count
 parameters for convenience; `light` also restricts stages to the classic
-encoding stages. Explicit fields always override the preset — for small
+encoding stages. Explicit fields always override the preset - for small
 payloads, `{"preset": "light"}` keeps outputs small instead of the UI-sized
 defaults.
 Set `"async": true` (or submit large work) to get `202 {"job_id": ...}` back;
@@ -151,7 +195,7 @@ Security and limits:
 - `OBF_RATE_LIMIT` / `OBF_RATE_BURST` control per-client token-bucket throttling (default 30/min, burst 60; 0 disables).
 - Counts are clamped (`declarations` ≤ 20000, `caves` ≤ 5000), payloads over 512 KB and bodies over 2 MB are rejected.
 - Structured JSON logs (UTC + local timestamps) go to `./data/logs/app.log`; size-based rotation via `OBF_LOG_MAX_MB` / `OBF_LOG_KEEP`.
-- Malformed requests get JSON 4xx responses; unexpected errors get a JSON 500 — connections are never dropped.
+- Malformed requests get JSON 4xx responses; unexpected errors get a JSON 500 - connections are never dropped.
 
 Example:
 ```
@@ -178,7 +222,7 @@ docker run --rm -v "$PWD:/work" obfuscatejs:latest \
 |--------|--------------|
 | `bash start.sh` | Builds the image if missing and (re)starts the `obfuscatejs` container on the configured port (`--build` forces a rebuild) |
 | `bash test.sh` | Builds the `test` image target (adds pytest + Node) and runs the **entire suite inside Docker**; extra args are forwarded to pytest |
-| `sudo bash install.sh` | Installs to `/opt/obfuscatejs`, registers and enables a **systemd service**, and starts it — the container survives reboots via `Restart=always` + `--restart unless-stopped` |
+| `sudo bash install.sh` | Installs to `/opt/obfuscatejs`, registers and enables a **systemd service**, and starts it - the container survives reboots via `Restart=always` + `--restart unless-stopped` |
 
 Uninstall: `sudo systemctl disable --now obfuscatejs && sudo rm /etc/systemd/system/obfuscatejs.service && sudo rm -rf /opt/obfuscatejs`
 
@@ -199,7 +243,7 @@ docker build -t obfuscatejs:2.1.0 -t obfuscatejs:2.1 -t obfuscatejs:2 -t obfusca
 
 ## Running the tests
 The project ships with a pytest suite covering every stage, the JS pipeline port,
-the REST API, config loading, and the web server — including Node.js
+the REST API, config loading, and the web server - including Node.js
 execution-equivalence checks that prove the obfuscated output behaves identically
 to the original payload:
 ```
@@ -237,32 +281,53 @@ Payload notes:
   inherent: the source text is the payload. No obfuscator can preserve it.
 
 ## Changelog
-- **2.1:** parser-based stages (rename, flatten, numbers, stringarray, proxy, opaque) in both the Python pipeline and the browser port; `--lint` and `--verify` runner flags; input linter in the web UI
-- **2.1:** API hardening: optional `X-API-Key` auth, per-client rate limiting, async job endpoints, batch endpoint, gzip responses, OpenAPI spec, self-testing health endpoint, structured rotating logs, startup config validation
-- **2.1:** web UI: presets, shareable hash URLs, file open/drag-drop/paste, multi-file bundles, light theme, accessibility pass, offline PWA
-- **2.1:** deployment: native Debian install scripts with optional Caddy HTTPS (`OBFUSCATE_DOMAIN`), GitHub Actions CI, Hypothesis property tests
-- **Fix:** UTF-8 payloads are no longer corrupted by the base64 stages (atob decodes to a Latin-1 byte string; the wrapper now re-interprets it as UTF-8) or by the string escaper (non-ASCII strings are never escaped)
-- **Fix:** the comment, declaration, and dead-code stages no longer inject lines inside multi-line template literals, strings, or block comments, and no longer break ASI-sensitive line pairs
-- **Fix:** malformed API requests (bad `n`, invalid stage order, bad JSON, bad Content-Length) get a JSON 4xx instead of dropping the connection; unexpected handler errors return a JSON 500
-- **Fix:** `obfuscate.py --skip` rejects unknown stage names, and un-runnable stage orders fail with a clear message instead of a traceback
-- **Fix:** dead-code corpus files that would not parse are skipped; `make_html.py` neutralizes `</script>` inside embedded code; empty seed in the web UI now means "random"
-- **New:** REST API — `POST /api/obfuscate` (validated, seeded, clamped), `GET /api/config`; web UI gained a browser/server engine toggle
-- **New:** `config.ini` — server config, default port **32552**, env-var overrides
-- **New:** `test.sh` (full suite inside Docker via the `test` image target), `start.sh` (build + run on configured port), `install.sh` (`/opt/obfuscatejs` + systemd, survives reboots)
-- **New:** `webui/` — terminal-style web interface; full pipeline ported to browser JS (`pipeline.js`), sandboxed equivalence verification, live entropy stats
-- **New:** `server.py` — zero-dependency stdlib server for the web UI with `/api/health` and `/api/corpus`
-- **New:** Docker support — `Dockerfile` (slim, unprivileged, healthcheck), `.dockerignore`, `docker-compose.yml`
-- **New:** `StringEscaper.py` stage — hex/unicode-escapes string literals (both quote styles)
-- **New:** `obfuscate.py` — run the entire pipeline in one command, with `--seed`, `--skip`, and per-stage stats
-- **New:** `entropy.py` — cross-platform Python port of `entropy.sh`, with `--compare`
-- **New:** full pytest unit-test suite in `tests/` (210+ tests, incl. Node execution-equivalence and Hypothesis property tests)
-- **Fix:** `AddDeadCode` no longer crashes when `./deadcode` is empty or missing, and its
-  `typeof window === 'undefined'` guard is now always-false in Node as well as browsers
-- **Fix:** `AddRandomDeclarations`/`AddDeadCode` now honor `--count`/`--caves` exactly
-  (previously capped by the input's line count), and injected names are guaranteed unique
-- **Fix:** `AtobChunkVariableSplitter` no longer uses `eval()` on input and locates the
-  chunk array by pattern instead of a hardcoded line number
-- **Fix:** `make_html.py` is now a proper CLI (`--template`, `--replacement`, `--output`)
-  instead of crashing on import
+
+### 2.1
+
+Parser-based stages in both engines (identifier renaming, control-flow
+flattening, number rewriting, string arrays, global proxying, opaque
+predicates), with an input linter and `--lint` / `--verify` runner flags.
+Payloads with non-ASCII text run correctly end to end.
+
+The comment, declaration, and dead-code stages inject lines only at
+boundaries verified by the line scanner, so multi-line template literals,
+strings, and block comments stay intact. Un-runnable stage orders and
+unknown stage names fail with a clear message instead of a traceback.
+
+API: optional `X-API-Key` authentication, per-client rate limiting, async
+job endpoints, a batch endpoint, gzip responses, an OpenAPI spec, a
+self-testing health endpoint, structured rotating logs, startup config
+validation, and `preset` bundles (`light` / `medium` / `heavy`). All
+`/api/*` routes send CORS headers and answer preflight requests.
+
+Web UI: rebuilt as a React + TypeScript + Vite + Tailwind workbench with
+dual editors, stage toggles with progress, presets, shareable hash URLs,
+file open and drag-and-drop, input linting, dark and light themes, sandbox
+verification, and offline use as an installable PWA.
+
+Deployment: native Debian install scripts with optional HTTPS through
+Caddy (`OBFUSCATE_DOMAIN`), a GitHub Actions CI workflow, and
+Hypothesis-based property tests.
+
+### 2.0
+
+REST API (`POST /api/obfuscate`, `GET /api/config`) with validation,
+seeding, and clamping; browser and server engine toggle in the web UI;
+`config.ini` with environment overrides; Docker packaging (slim image,
+unprivileged user, healthcheck, compose file); `test.sh`, `start.sh`, and
+`install.sh` helpers; browser port of the full pipeline in
+`webui/pipeline.js`; sandboxed equivalence verification in the web UI;
+`StringEscaper.py` stage; single-command runner `obfuscate.py` with
+`--seed` and `--skip`; cross-platform `entropy.py`; pytest suite with
+Node execution-equivalence checks.
+
+### 1.x
+
+`AddDeadCode` falls back to built-in snippets when the corpus directory is
+missing or empty. `AddRandomDeclarations` and `AddDeadCode` honor
+`--count` and `--caves` exactly and inject unique names.
+`AtobChunkVariableSplitter` locates the chunk array by pattern and does
+not evaluate its input. `make_html.py` is a CLI with
+`--template`, `--replacement`, and `--output`.
 
 Mad respect to [paopao2](https://github.com/paopao2/leetcode-js/tree/master) for his repo of JS leetcode, I have added snippets of homie's code.
