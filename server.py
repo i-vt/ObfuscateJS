@@ -69,6 +69,34 @@ RATE_BURST = float(os.environ.get("OBF_RATE_BURST", "60"))
 APP_VERSION = "2.1.0"
 START_TIME = time.monotonic()
 
+# Named parameter bundles for API consumers. "light" also restricts the
+# stage list to the classic encoding stages; explicit request fields always
+# override the preset.
+API_PRESETS = {
+    "light": {
+        "stages": ["base64", "chunks", "varsplit", "strings"],
+        "declarations": 50,
+        "caves": 10,
+        "stringRatio": 0.8,
+        "commentProbability": 0.15,
+    },
+    "medium": {
+        "stages": None,  # all stages
+        "declarations": 500,
+        "caves": 100,
+        "stringRatio": 0.8,
+        "commentProbability": 0.15,
+    },
+    "heavy": {
+        "stages": None,
+        "declarations": 1500,
+        "caves": 420,
+        "stringRatio": 0.9,
+        "commentProbability": 0.25,
+    },
+}
+DEFAULT_PRESET = "medium"
+
 
 def load_config(config_path=None, env=None):
     """Resolve host/port: built-in defaults < config.ini < environment."""
@@ -276,6 +304,11 @@ def obfuscate_api(payload):
         if unknown:
             return None, f"unknown stage(s): {', '.join(unknown)}"
 
+    preset_name = payload.get("preset", DEFAULT_PRESET)
+    if not isinstance(preset_name, str) or preset_name not in API_PRESETS:
+        return None, f"'preset' must be one of: {', '.join(API_PRESETS)}"
+    preset = API_PRESETS[preset_name]
+
     def _int(name, default, lo, hi):
         value = payload.get(name, default)
         if isinstance(value, bool) or not isinstance(value, (int, float)):
@@ -289,10 +322,10 @@ def obfuscate_api(payload):
         return max(0.0, min(1.0, float(value)))
 
     try:
-        declarations = _int("declarations", 1500, 0, MAX_DECLARATIONS)
-        caves = _int("caves", 420, 0, MAX_CAVES)
-        string_ratio = _float("stringRatio", 0.8)
-        comment_probability = _float("commentProbability", 0.15)
+        declarations = _int("declarations", preset["declarations"], 0, MAX_DECLARATIONS)
+        caves = _int("caves", preset["caves"], 0, MAX_CAVES)
+        string_ratio = _float("stringRatio", preset["stringRatio"])
+        comment_probability = _float("commentProbability", preset["commentProbability"])
     except ValueError as exc:
         return None, str(exc)
 
@@ -303,7 +336,7 @@ def obfuscate_api(payload):
     try:
         output = obfuscate.run_pipeline(
             code,
-            stages=stages or obfuscate.STAGES,
+            stages=stages or preset["stages"] or obfuscate.STAGES,
             seed=seed,
             declaration_count=declarations,
             cave_count=caves,
@@ -380,6 +413,26 @@ class ObfuscateHandler(BaseHTTPRequestHandler):
             return json.loads(self.rfile.read(length)), None
         except (json.JSONDecodeError, UnicodeDecodeError):
             return None, "request body is not valid JSON"
+
+    # -- CORS: the API is meant to be driven by agents and tools --------
+    def end_headers(self):
+        if urlparse(self.path).path.startswith("/api/"):
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Access-Control-Expose-Headers", "Retry-After")
+        super().end_headers()
+
+    def do_OPTIONS(self):
+        if urlparse(self.path).path.startswith("/api/"):
+            self._last_status = 204
+            self.send_response(204)
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type, X-API-Key")
+            self.send_header("Access-Control-Max-Age", "600")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        self._send_json({"error": "not found"}, status=404)
 
     # -- routes -------------------------------------------------------
     def do_GET(self):

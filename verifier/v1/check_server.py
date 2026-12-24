@@ -69,6 +69,15 @@ def node_run(code, timeout=120):
         os.unlink(path)
 
 
+def req_raw_headers(base, path, timeout=30):
+    """GET returning (status, headers-dict, body) for header assertions."""
+    try:
+        with urllib.request.urlopen(base + path, timeout=timeout) as resp:
+            return resp.status, dict(resp.headers), resp.read()
+    except urllib.error.HTTPError as exc:
+        return exc.code, dict(exc.headers), exc.read()
+
+
 def main():
     remote = os.environ.get("OBF_CHECK_BASE")
     srv = None
@@ -186,6 +195,32 @@ def main():
         st, body = req(base, "/api/health")
         log(st == 200 and body.get("selftest_ok") is True and "version" in body,
             "health selftest", f"{st} {str(body)[:160]}")
+
+        # agent ergonomics: preset bundles
+        st, body = req(base, "/api/obfuscate", {"code": "var z=1;" * 20, "seed": 1, "preset": "light"})
+        log(st == 200 and body.get("stats", {}).get("outputBytes", 10**9) < 20000,
+            "preset light small output", f"{st} {str(body.get('stats'))[:120]}")
+        st, body = req(base, "/api/obfuscate", {"code": "var z=1;", "preset": "paranoid"})
+        log(st == 400 and "preset" in str(body.get("error", "")), "invalid preset 400", f"{st}")
+        st, body_full = req(base, "/api/obfuscate", {"code": "var z=1;" * 10, "seed": 1, "preset": "heavy"})
+        st2, body_small = req(base, "/api/obfuscate", {"code": "var z=1;" * 10, "seed": 1, "preset": "heavy", "declarations": 3, "caves": 2})
+        full_b = body_full.get("stats", {}).get("outputBytes", 0) if st == 200 else 0
+        small_b = body_small.get("stats", {}).get("outputBytes", 0) if st2 == 200 else 0
+        log(st == 200 and st2 == 200 and 0 < small_b < full_b // 3,
+            "explicit overrides preset", f"full={full_b} small={small_b}")
+
+        # CORS: preflight + response headers
+        try:
+            r = urllib.request.Request(base + "/api/obfuscate", method="OPTIONS",
+                                       headers={"Origin": "https://agent.example",
+                                                "Access-Control-Request-Method": "POST"})
+            with urllib.request.urlopen(r, timeout=10) as resp:
+                ok = resp.status == 204 and resp.headers.get("Access-Control-Allow-Origin") == "*"
+        except urllib.error.HTTPError as e:
+            ok = e.code == 204 and e.headers.get("Access-Control-Allow-Origin") == "*"
+        log(ok, "CORS preflight", "")
+        st, hdr, body = req_raw_headers(base, "/api/health")
+        log(hdr.get("Access-Control-Allow-Origin") == "*", "CORS response header", "")
 
         # batch endpoint
         st, body = req(base, "/api/obfuscate/batch",

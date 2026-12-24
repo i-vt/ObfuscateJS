@@ -49,7 +49,8 @@
                   "caves": { "type": "number", "default": 420, "maximum": 5000 },
                   "stringRatio": { "type": "number", "default": 0.8, "minimum": 0, "maximum": 1 },
                   "commentProbability": { "type": "number", "default": 0.15, "minimum": 0, "maximum": 1 },
-                  "async": { "type": "boolean", "description": "When true, return 202 with a job id instead of blocking" }
+                  "async": { "type": "boolean", "description": "When true, return 202 with a job id instead of blocking" },
+                  "preset": { "type": "string", "enum": ["light", "medium", "heavy"], "default": "medium", "description": "Parameter bundle; explicit fields override it. light also restricts stages to base64/chunks/varsplit/strings." }
                 }
               }
             }
@@ -88,7 +89,8 @@
                         "declarations": { "type": "number" },
                         "caves": { "type": "number" },
                         "stringRatio": { "type": "number" },
-                        "commentProbability": { "type": "number" }
+                        "commentProbability": { "type": "number" },
+                        "preset": { "type": "string", "enum": ["light", "medium", "heavy"] }
                       }
                     }
                   }

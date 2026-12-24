@@ -170,6 +170,77 @@ class TestHealthAndCompression:
         assert "/api/obfuscate/batch" in spec["paths"]
 
 
+class TestPreset:
+    def test_light_preset_produces_small_output(self, http_server):
+        code = "console.log('preset test');"
+        _, _, default_body = post(http_server + "/api/obfuscate",
+                                  {"code": code, "seed": 1})
+        _, _, light_body = post(http_server + "/api/obfuscate",
+                                {"code": code, "seed": 1, "preset": "light"})
+        default_bytes = json.loads(default_body)["stats"]["outputBytes"]
+        light_bytes = json.loads(light_body)["stats"]["outputBytes"]
+        assert light_bytes < default_bytes // 5, \
+            f"light ({light_bytes}B) should be much smaller than default ({default_bytes}B)"
+
+    def test_light_preset_matches_explicit_bundle(self, http_server):
+        # preset light must equal the explicit documented stage/parameter
+        # bundle, byte for byte with a fixed seed
+        code = "var localName = 1; console.log(localName);"
+        _, _, a = post(http_server + "/api/obfuscate",
+                       {"code": code, "seed": 1, "preset": "light"})
+        _, _, b = post(http_server + "/api/obfuscate",
+                       {"code": code, "seed": 1,
+                        "stages": ["base64", "chunks", "varsplit", "strings"],
+                        "declarations": 50, "caves": 10,
+                        "stringRatio": 0.8, "commentProbability": 0.15})
+        assert json.loads(a)["output"] == json.loads(b)["output"]
+
+    def test_explicit_fields_override_preset(self, http_server):
+        code = "var q = 1;" * 10
+        _, _, full = post(http_server + "/api/obfuscate",
+                          {"code": code, "seed": 1, "preset": "heavy"})
+        _, _, small = post(http_server + "/api/obfuscate",
+                           {"code": code, "seed": 1, "preset": "heavy",
+                            "declarations": 3, "caves": 2})
+        full_b = json.loads(full)["stats"]["outputBytes"]
+        small_b = json.loads(small)["stats"]["outputBytes"]
+        assert 0 < small_b < full_b // 3
+
+    def test_invalid_preset_rejected(self, http_server):
+        status, _, body = post(http_server + "/api/obfuscate",
+                               {"code": "var q = 1;", "preset": "paranoid"})
+        assert status == 400
+        assert "preset" in json.loads(body)["error"]
+
+    def test_preset_works_in_batch_items(self, http_server):
+        status, _, body = post(http_server + "/api/obfuscate/batch",
+                               {"items": [{"code": "console.log('a');",
+                                           "seed": 1, "preset": "light"}]})
+        assert status == 200
+        results = json.loads(body)["results"]
+        assert results[0]["output"]
+
+
+class TestCors:
+    def test_preflight_options(self, http_server):
+        req = urllib.request.Request(http_server + "/api/obfuscate",
+                                     method="OPTIONS",
+                                     headers={"Origin": "https://agent.example",
+                                              "Access-Control-Request-Method": "POST",
+                                              "Access-Control-Request-Headers": "content-type,x-api-key"})
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            assert resp.status == 204
+            assert resp.headers["Access-Control-Allow-Origin"] == "*"
+            assert "POST" in resp.headers["Access-Control-Allow-Methods"]
+            assert "x-api-key" in resp.headers["Access-Control-Allow-Headers"].lower()
+
+    def test_api_responses_carry_acao(self, http_server):
+        req = urllib.request.Request(http_server + "/api/health",
+                                     headers={"Origin": "https://agent.example"})
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            assert resp.headers["Access-Control-Allow-Origin"] == "*"
+
+
 class TestConnectionHygiene:
     def test_oversized_body_closes_connection(self, http_server):
         # an unread oversized body must not poison the next keep-alive request

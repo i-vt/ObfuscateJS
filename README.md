@@ -118,16 +118,24 @@ configuration and fails fast with the offending variable named.
 
 `POST /api/obfuscate` body (all fields except `code` optional):
 ```json
-{"code": "console.log('hi');", "seed": 42, "stages": ["base64", "chunks"],
- "declarations": 1500, "caves": 420, "stringRatio": 0.8,
- "commentProbability": 0.15, "async": false}
+{"code": "console.log('hi');", "seed": 42, "preset": "light",
+ "stages": ["base64", "chunks"], "declarations": 1500, "caves": 420,
+ "stringRatio": 0.8, "commentProbability": 0.15, "async": false}
 ```
+`preset` (`light` / `medium` / `heavy`, default `medium`) bundles the count
+parameters for convenience; `light` also restricts stages to the classic
+encoding stages. Explicit fields always override the preset — for small
+payloads, `{"preset": "light"}` keeps outputs small instead of the UI-sized
+defaults.
 Set `"async": true` (or submit large work) to get `202 {"job_id": ...}` back;
 poll `GET /api/jobs/{id}` for `pending → running → done|failed`. Batch runs
 each item independently and returns per-item errors. Responses are gzipped
 when the client sends `Accept-Encoding: gzip`.
 
 Security and limits:
+- CORS: all `/api/*` routes send `Access-Control-Allow-Origin: *` and answer
+  preflight `OPTIONS` requests, so browser-based agents can call the API
+  cross-origin. The API never uses cookies, so `*` is safe.
 - Set `OBF_API_KEY` to require the `X-API-Key` header on write endpoints (GET stays open).
 - `OBF_RATE_LIMIT` / `OBF_RATE_BURST` control per-client token-bucket throttling (default 30/min, burst 60; 0 disables).
 - Counts are clamped (`declarations` ≤ 20000, `caves` ≤ 5000), payloads over 512 KB and bodies over 2 MB are rejected.
