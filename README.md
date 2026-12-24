@@ -106,6 +106,17 @@ API. The port defaults to **32552** and is configured in `config.ini`
 configuration and fails fast with the offending variable named.
 
 ## REST API
+Full endpoint reference, parameter tables, error contract, and runnable
+sample scripts (curl / Python / Node / async batch) live in **[API.md](API.md)**;
+the scripts also ship under [`scripts/`](scripts/). A machine-readable spec is
+served at `/openapi.json`.
+
+Quick example:
+```
+curl -X POST http://localhost:32552/api/obfuscate \
+    -H 'Content-Type: application/json' \
+    -d '{"code": "console.log(\"hi\");", "seed": 42, "preset": "light"}'
+```
 | Method | Route | Description |
 |--------|-------|-------------|
 | GET | `/api/health` | status, version, uptime, corpus size, cached pipeline self-test |
